@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pulso, metrônomo visual</title>
+<meta name="claude:search" content="Metrônomo visual para guitarra. Um anel se aproxima de um círculo central e, quando encosta nele, é a batida. Mostra BPM, compasso e o número do tempo. Opcionalmente ouve a guitarra pela entrada de áudio ou USB e deixa o círculo verde quando o toque está no tempo e vermelho quando está fora. Parecido com um metrônomo com feedback de ritmo.">
+<style>
+:root{--bg:#0E1B3D;--fg:#FFFFFF;--mut:#B8C2E0;--line:#3B4A7A;--ok:#3DDC84;--bad:#E5383B;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+#app{--c:var(--ok);max-width:480px;height:100%;margin:0 auto;box-sizing:border-box;padding:16px 24px 24px;display:flex;flex-direction:column}
+#app.bad{--c:var(--bad)}
+header{display:flex;justify-content:space-between;align-items:center;min-height:48px}
+header b{font-size:18px;color:var(--mut)}
+.hd{display:flex;gap:8px}
+.chip{border:1px solid var(--line);background:none;border-radius:22px;min-height:44px;padding:0 18px;font-weight:700}
+.ic{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:none;display:flex;align-items:center;justify-content:center}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#box{position:relative;width:min(342px,86vw);aspect-ratio:1}
+#g,#ring,#core{position:absolute;border-radius:50%;box-sizing:border-box}
+#g{inset:0;border:2px solid color-mix(in srgb,var(--c) 30%,transparent)}
+#ring{left:50%;top:50%;transform:translate(-50%,-50%);width:100%;aspect-ratio:1;border:4px solid var(--c)}
+#core{left:28.07%;top:28.07%;width:43.86%;aspect-ratio:1;border:4px solid var(--c);display:flex;align-items:center;justify-content:center;overflow:hidden}
+#fill{position:absolute;inset:0;background:var(--c);opacity:0}
+#num{position:relative;font-size:min(80px,22vw);font-weight:800;line-height:1}
+#st{text-align:center;color:var(--mut);min-height:24px;margin-bottom:8px}
+#dots{display:flex;justify-content:center;gap:16px;height:16px}
+#dots i{width:16px;height:16px;border-radius:8px;background:var(--line)}
+#dots i.on{background:var(--c)}
+.bp{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:20px}
+.bp span{color:var(--mut);font-size:18px}
+#bpm{font-size:64px;font-weight:700;line-height:1;min-width:2.3ch;text-align:center;color:var(--fg)}
+.pm{width:48px;height:48px;border-radius:24px;border:1px solid var(--line);background:none;font-size:24px;line-height:1}
+input[type=range]{width:100%;height:44px;accent-color:var(--ok);margin:8px 0 12px}
+#go{width:100%;height:64px;border-radius:32px;border:0;background:var(--ok);color:var(--bg);font-size:18px;font-weight:800}
+#set{position:fixed;inset:0;background:var(--bg);overflow:auto;padding:calc(24px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px))}
+.pn{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h2{margin:0;font-size:22px}
+.row{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.row input{width:28px;height:28px;accent-color:var(--ok)}
+.col{display:flex;flex-direction:column;gap:4px}
+select{min-height:44px;font:inherit;background:#162652;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:0 8px}
+.mut{color:var(--mut);margin:0;line-height:1.4}
+#close{width:100%;border-radius:24px;font-size:18px}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+<b>Pulso</b>
+<span class="hd">
+<button id="ts" class="chip" aria-label="Mudar compasso">4/4</button>
+<button id="gear" class="ic" aria-label="Configurações"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+</span>
+</header>
+<div id="stage">
+<div id="box" role="img" aria-label="Anel que se aproxima do círculo central">
+<div id="g"></div>
+<div id="ring"></div>
+<div id="core"><div id="fill"></div><span id="num">1</span></div>
+</div>
+</div>
+<div id="st" aria-live="polite"></div>
+<div id="dots"></div>
+<div class="bp">
+<button id="mn" class="pm" aria-label="Diminuir BPM">−</button>
+<div style="display:flex;align-items:baseline;gap:8px"><div id="bpm">96</div><span>BPM</span></div>
+<button id="pl" class="pm" aria-label="Aumentar BPM">+</button>
+</div>
+<input id="sl" type="range" min="40" max="220" value="96" aria-label="Andamento em BPM">
+<button id="go">Iniciar</button>
+</div>
+<div id="set" hidden role="dialog" aria-label="Configurações">
+<div class="pn">
+<h2>Configurações</h2>
+<label class="row"><span>Som do metrônomo</span><input id="snd" type="checkbox" checked></label>
+<label class="row"><span>Feedback do ritmo</span><input id="fb" type="checkbox"></label>
+<p class="mut">Com o feedback ligado, o app ouve a guitarra. O círculo fica verde quando você toca no tempo e vermelho quando erra. Conecte o Cube Baby por cabo USB e escolha a entrada abaixo.</p>
+<label class="col" id="devw" hidden>Entrada de áudio<select id="dev"></select></label>
+<label class="col">Tolerância: <output id="tolo">70</output> ms<input id="tol" type="range" min="20" max="150" value="70"></label>
+<label class="col">Ajuste de atraso: <output id="offo">0</output> ms<input id="off" type="range" min="-150" max="250" value="0"></label>
+<p class="mut" id="msg" aria-live="polite"></p>
+<button id="close" class="pm">Fechar</button>
+</div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+let bpm=96,beats=4,playing=false,sound=true,fb=false,tol=70,off=0,ctx,timer,next=0,idx=0,ev=[],wl;
+let stream,src,proc,lastOn=0,avg=0.01,lastN=-1,lastI=-2;
+try{bpm=+localStorage.getItem('pulso-bpm')||96}catch(e){}
+const lat=()=>(ctx&&ctx.outputLatency)||0;
+function setBpm(v){bpm=Math.max(40,Math.min(220,Math.round(v)));$('#bpm').textContent=bpm;$('#sl').value=bpm;try{localStorage.setItem('pulso-bpm',bpm)}catch(e){}}
+function dots(){$('#dots').innerHTML='<i></i>'.repeat(beats);$('#ts').textContent=beats+'/4';lastI=-2}
+function click(t,i){if(!sound)return;const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=i?880:1320;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.6,t+0.003);g.gain.exponentialRampToValueAtTime(0.0001,t+0.06);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+0.08)}
+function tick(){while(next<ctx.currentTime+0.12){click(next,idx);ev.push({t:next,i:idx});if(ev.length>8)ev.shift();next+=60/bpm;idx=(idx+1)%beats}}
+async function audio(){ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();await ctx.resume()}
+async function start(){await audio();playing=true;next=ctx.currentTime+0.2;idx=0;ev=[];clearInterval(timer);timer=setInterval(tick,25);$('#go').textContent='Parar';try{wl=await navigator.wakeLock.request('screen')}catch(e){}}
+function stop(){playing=false;clearInterval(timer);ev=[];$('#go').textContent='Iniciar';try{wl&&wl.release()}catch(e){}}
+function judge(ok,m){$('#app').classList.toggle('bad',!ok);$('#st').textContent=m}
+function onset(t){
+if(!playing||!ev.length)return;
+const o=t-off/1000;let b,m=9;
+for(const e of ev){const d=o-(e.t+lat());if(Math.abs(d)<Math.abs(m)){m=d;b=e}}
+const ms=Math.round(m*1000);
+if(Math.abs(m)<=tol/1000){if(!b.done){b.done=true;judge(true,'No tempo ('+(ms>0?'+':'')+ms+' ms)')}}
+else{b.done=true;judge(false,m<0?'Cedo ('+ms+' ms)':'Tarde (+'+ms+' ms)')}
+}
+function unlisten(){if(proc){proc.onaudioprocess=null;proc.disconnect();src.disconnect()}proc=src=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
+async function listen(){
+await audio();unlisten();
+try{const id=$('#dev').value;stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+catch(e){$('#fb').checked=fb=false;$('#devw').hidden=true;$('#msg').textContent=(window.isSecureContext&&navigator.mediaDevices?'Não consegui acessar a entrada de áudio. Permita o microfone nas permissões do site e tente de novo':'Este modo de abertura não libera o microfone. Abra o app por um endereço https')+' ('+e.name+').';return}
+$('#msg').textContent='';
+const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'),cur=stream.getAudioTracks()[0].getSettings().deviceId,sel=$('#dev');
+sel.replaceChildren(...ds.map((d,k)=>new Option(d.label||'Entrada '+(k+1),d.deviceId,false,d.deviceId===cur)));
+src=ctx.createMediaStreamSource(stream);proc=ctx.createScriptProcessor(256,1,1);
+const z=ctx.createGain();z.gain.value=0;src.connect(proc);proc.connect(z);z.connect(ctx.destination);
+proc.onaudioprocess=e=>{
+const d=e.inputBuffer.getChannelData(0);let s=0;
+for(let k=0;k<d.length;k++)s+=d[k]*d[k];
+const r=Math.sqrt(s/d.length),t=ctx.currentTime;
+if(r>Math.max(0.02,avg*3)&&t-lastOn>0.12){lastOn=t;onset(t)}
+avg=avg*0.98+Math.min(r,0.05)*0.02};
+judge(true,'Ouvindo a guitarra');
+}
+function draw(){
+requestAnimationFrame(draw);
+let p=0,f=0,n=1,li=-1;
+if(playing&&ctx){
+const now=ctx.currentTime-lat(),per=60/bpm;let cur=null,up=null;
+for(const e of ev){if(e.t<=now)cur=e;else if(!up)up=e}
+p=Math.max(0,Math.min(1,1-((up?up.t:next)-now)/per));
+if(cur){n=cur.i+1;li=cur.i;f=Math.max(0,1-(now-cur.t)/(per*0.4))}
+if(fb){const c=ctx.currentTime;for(const e of ev)if(!e.done&&c>e.t+lat()+(tol+Math.max(0,off)+50)/1000){e.done=true;judge(false,'Sem toque')}}
+}
+$('#ring').style.width=(100-56.14*p)+'%';
+$('#fill').style.opacity=f;
+$('#core').style.transform='scale('+(1+0.12*f)+')';
+$('#num').style.color=f>0.5?($('#app').classList.contains('bad')?'#FFFFFF':'#0E1B3D'):'#FFFFFF';
+if(n!==lastN){$('#num').textContent=n;lastN=n}
+if(li!==lastI){[...$('#dots').children].forEach((d,k)=>d.classList.toggle('on',k===li));lastI=li}
+}
+$('#go').onclick=()=>playing?stop():start();
+$('#sl').oninput=e=>setBpm(+e.target.value);
+$('#mn').onclick=()=>setBpm(bpm-1);
+$('#pl').onclick=()=>setBpm(bpm+1);
+$('#ts').onclick=()=>{beats=beats>=4?2:beats+1;idx=0;ev=[];dots()};
+$('#gear').onclick=()=>{$('#set').hidden=false};
+$('#close').onclick=()=>{$('#set').hidden=true};
+$('#snd').onchange=e=>{sound=e.target.checked};
+$('#fb').onchange=async e=>{fb=e.target.checked;$('#devw').hidden=!fb;if(fb)await listen();else{unlisten();judge(true,'')}};
+$('#dev').onchange=()=>listen();
+$('#tol').oninput=e=>{tol=+e.target.value;$('#tolo').textContent=tol};
+$('#off').oninput=e=>{off=+e.target.value;$('#offo').textContent=off};
+setBpm(bpm);dots();draw();
+</script>
+</body>
+</html>
